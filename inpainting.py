@@ -30,7 +30,7 @@ Before using this code, please set RING_WATERMARK_CHANNEL to 0 in utils.py: RING
 def parse_args():
     parser = argparse.ArgumentParser(description='Inpainting-based watermarking for existing images')
     parser.add_argument('--run_name', default='inpaint_watermark')
-    parser.add_argument('--model_id', default='stabilityai/stable-diffusion-2-inpainting')
+    parser.add_argument('--model_id', default='sd2-community/stable-diffusion-2-inpainting')
     parser.add_argument('--online', action='store_true', default=False)
     
     parser.add_argument('--meta_data_path', type=str, default='fid_outputs/coco/meta_data.json', help='Path to meta_data.json file')
@@ -114,7 +114,7 @@ class InpaintWatermarker:
 
     def _generate_hash(self, m):
         n = m % self.N
-        hash_input = f"{m}{self.salt}{n}{m%n}".encode('utf-8')
+        hash_input = f"{m}{self.salt}{n}{m % n if n else 0}".encode('utf-8')
         hash_object = hashlib.sha256(hash_input)
         hash_output = int.from_bytes(hash_object.digest(), byteorder='big') % (2**32 - 1)
         return hash_output, n
@@ -283,7 +283,7 @@ def main(args):
         args.model_id,
         scheduler=scheduler,
         torch_dtype=model_dtype,
-        revision='fp16',
+        variant='fp16',
     )
     pipe = pipe.to(device)
     pipe.set_progress_bar_config(disable=True)
@@ -395,7 +395,7 @@ def main(args):
             watermarked_image, encoded_n, m, watermarked_latents = watermarker.encode_and_generate(pipe, image, prompt_index)
 
             if args.save_watermarked_imgs:
-                watermarked_image.save(os.path.join(save_img_dir, f'Key_{key_index}.Image_{image_name[0]}.Watermarked.jpg'))
+                watermarked_image.save(os.path.join(save_img_dir, f'Key_{key_index}.Image_{image_name[0]}.Watermarked.png'))
 
             # Convert image tensors to uint8 format
             original_uint8 = (image.squeeze(0) * 255).byte()
@@ -435,6 +435,13 @@ def main(args):
         fid_score = fid.compute().item()
 
         fid.reset()
+
+        # Keys needed by detect_inpainting.py to identify the watermark from an image path
+        torch.save({
+            'm': [m for _, m in watermarker.watermarked_latents],
+            'noises': torch.cat(list(watermarker.watermarked_latents.values())),
+            'mask_size': mask_size,
+        }, os.path.join(save_dir, f'keys_{mask_size}.pt'))
 
     # Sort highest_fid_images by inception score (higher is worse) and keep top 50
     highest_fid_images = sorted(highest_fid_images, key=lambda x: x['inception_score'], reverse=True)[:50]

@@ -40,7 +40,12 @@ https://drive.google.com/drive/folders/1saWx-B3vJxzspJ-LaXSEn5Qjm8NIs3r0
 
 Then run the inpainting watermarking script:
 ```bash
-python inpainting.py --online
+python inpainting.py --online --save_watermarked_imgs True
+```
+
+This saves the watermarked images and a key file, `keys_<mask size>.pt`, in `inpaint_runs/<run>/`. To detect the watermark from an image path:
+```bash
+python detect_inpainting.py --image path/to/image.png --keys inpaint_runs/<run>/keys_0.1.pt
 ```
 
 #### Other Experiments
@@ -60,3 +65,7 @@ If you find this work useful for your research, please consider citing our paper
   year={2024}
 }
 ```
+
+### License
+
+The WIND code is released under the MIT license. Files from other projects are listed in `THIRD_PARTY_NOTICES.md` and keep their own terms.
